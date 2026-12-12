@@ -1,19 +1,11 @@
 
-import { MODEL_PRICING } from "@/data/model-pricing";
-import type { Provider } from "@/types/workload";
+import type { Provider } from "./workload";
 
-export function getModelPricing(provider: Provider, model: string) {
-  const pricing = MODEL_PRICING.find(
-    (item) => item.provider === provider && item.model === model
-  );
+export type ModelPricing = {
+  provider: Provider;
+  model: string;
 
-  if (!pricing) {
-    throw new Error(`Pricing not found for ${provider} ${model}`);
-  }
-
-  return pricing;
-}
-
-export function getAvailableModels(provider: Provider) {
-  return MODEL_PRICING.filter((item) => item.provider === provider);
-}
+  // USD per one million tokens
+  inputPricePerMillion: number;
+  outputPricePerMillion: number;
+};

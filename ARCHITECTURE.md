@@ -23,7 +23,7 @@ src/
 Users can create, edit and delete AI workloads.
 
 ### Pricing Catalogue
-Contains model pricing data used by the cost engine.
+Contains model pricing data usesd by the cost engine.
 
 ### Pricing Lookup
 Finds pricing based on provider and model.

@@ -1,64 +1,38 @@
-
 import { z } from "zod";
 
-export const workloadExtractionSchema = z.object({
-  name: z.string().nullable(),
+const FIELD_NAMES = [
+  "name",
+  "provider",
+  "model",
+  "monthlyInputTokens",
+  "monthlyOutputTokens",
+  "requestsPerMonth",
+  "cachingEligible",
+  "batchEligible",
+] as const;
 
-  provider: z
-    .enum(["OpenAI", "Anthropic", "Google"])
-    .nullable(),
+export const workloadExtractionSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120).nullable(),
 
-  model: z.string().nullable(),
+    provider: z.enum(["OpenAI", "Anthropic", "Google"]).nullable(),
 
-  monthlyInputTokens: z
-    .number()
-    .int()
-    .nonnegative()
-    .nullable(),
+    model: z.string().trim().min(1).max(120).nullable(),
 
-  monthlyOutputTokens: z
-    .number()
-    .int()
-    .nonnegative()
-    .nullable(),
+    monthlyInputTokens: z.number().int().nonnegative().nullable(),
 
-  requestsPerMonth: z
-    .number()
-    .int()
-    .nonnegative()
-    .nullable(),
+    monthlyOutputTokens: z.number().int().nonnegative().nullable(),
 
-  cachingEligible: z.boolean().nullable(),
+    requestsPerMonth: z.number().int().nonnegative().nullable(),
 
-  batchEligible: z.boolean().nullable(),
+    cachingEligible: z.boolean().nullable(),
 
-  inferredFields: z.array(
-    z.enum([
-      "name",
-      "provider",
-      "model",
-      "monthlyInputTokens",
-      "monthlyOutputTokens",
-      "requestsPerMonth",
-      "cachingEligible",
-      "batchEligible",
-    ])
-  ),
+    batchEligible: z.boolean().nullable(),
 
-  missingFields: z.array(
-    z.enum([
-      "name",
-      "provider",
-      "model",
-      "monthlyInputTokens",
-      "monthlyOutputTokens",
-      "requestsPerMonth",
-      "cachingEligible",
-      "batchEligible",
-    ])
-  ),
-});
+    inferredFields: z.array(z.enum(FIELD_NAMES)),
 
-export type WorkloadExtraction = z.infer<
-  typeof workloadExtractionSchema
->;
+    missingFields: z.array(z.enum(FIELD_NAMES)),
+  })
+  .strict();
+
+export type WorkloadExtraction = z.infer<typeof workloadExtractionSchema>;

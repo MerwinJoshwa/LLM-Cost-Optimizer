@@ -1,4 +1,3 @@
-
 import { describe, it, expect } from "vitest";
 import {
   calculateWorkloadCost,
@@ -55,5 +54,30 @@ describe("Cost engine", () => {
   it("returns the correct workload name", () => {
     const result = calculateWorkloadCost(sampleWorkload);
     expect(result.workloadName).toBe("Customer Support");
+  });
+
+  it("throws on unsupported or invalid provider/model pricing", () => {
+    expect(() =>
+      calculateWorkloadCost({
+        ...sampleWorkload,
+        model: "non-existent-model-xyz",
+      })
+    ).toThrow(/Verified pricing unavailable/);
+  });
+
+  it("throws on invalid negative token counts or zero requests", () => {
+    expect(() =>
+      calculateWorkloadCost({
+        ...sampleWorkload,
+        monthlyInputTokens: -100,
+      })
+    ).toThrow(/non-negative/);
+
+    expect(() =>
+      calculateWorkloadCost({
+        ...sampleWorkload,
+        requestsPerMonth: 0,
+      })
+    ).toThrow(/greater than zero/);
   });
 });

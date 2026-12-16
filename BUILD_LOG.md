@@ -1,51 +1,36 @@
 # Build Log
 
-## Day 1 (2026-12-12) — Core Types, Pricing Catalogue & Cost Engine
+## Day 1 — 2026-12-12
+**Hours worked:** 5
+**Shipped today:** Initialized the Next.js + TypeScript repository, defined core `Workload` and `ModelPricing` types (`src/types/`), built the pricing lookup helper (`src/lib/pricing.ts`) and deterministic baseline cost engine (`src/lib/cost-engine.ts`), and added Zod workload input validation (`src/lib/workload-validation.ts`).
+**Learned:** Isolating pricing rate cards from calculation functions keeps financial formulas pure, readable, and easy to audit when provider prices change.
+**Stuck on:** Deciding whether to model intake from monthly token totals or average tokens per request; started with monthly token totals in the core engine so aggregation across workloads stayed uniform.
+**Tomorrow:** Build the interactive workload management UI with browser persistence and add automated Vitest tests for the cost engine.
 
-### Completed
-- Initialized Meterline repository and project configuration.
-- Created TypeScript workload and pricing types (`src/types/workload.ts`, `src/types/pricing.ts`).
-- Created initial model pricing catalogue (`src/data/model-pricing.ts`) and pricing lookup (`src/lib/pricing.ts`).
-- Implemented deterministic baseline monthly cost calculations (`src/lib/cost-engine.ts`).
-- Added workload input validation using Zod (`src/lib/workload-validation.ts`).
+## Day 2 — 2026-12-13
+**Hours worked:** 5
+**Shipped today:** Built workload creation, editing, deletion, and browser `localStorage` persistence in `src/components/optimizer-dashboard.tsx`, wrote automated Vitest unit tests (`src/lib/cost-engine.test.ts`) covering input, output, total, and multi-workload aggregation, and documented initial architecture and progress.
+**Learned:** Writing explicit assertions for zero-workload states and missing pricing ensures the engine fails fast instead of displaying misleading `$0` or `NaN` estimates.
+**Stuck on:** Keeping client form state synchronized with `localStorage` cleanly without hydration mismatches on initial render.
+**Tomorrow:** Add server-side Gemini plain-English workload extraction with strict Zod output validation and shared daily AI spend protection.
 
----
+## Day 3 — 2026-12-14
+**Hours worked:** 6
+**Shipped today:** Implemented `/api/extract-workload` using `@google/genai` with `temperature: 0` and structured JSON schema output, added `WORKLOAD_EXTRACTION_PROMPT` (`src/lib/ai/prompts.ts`) and Zod extraction validation (`src/lib/ai/workload-extraction-schema.ts`), and built the atomic `$5/day` UTC budget reservation guard using Upstash Redis Lua scripts (`src/lib/ai/daily-budget.ts`).
+**Learned:** Reserving conservative spend in Redis *before* invoking Gemini and failing closed on store errors prevents concurrent requests from exceeding the daily cap across stateless serverless instances.
+**Stuck on:** Designing the extraction schema so Gemini distinguishes derived/inferred fields (`inferredFields`) and unknown fields (`missingFields`) without fabricating token counts.
+**Tomorrow:** Verify official provider pricing, build the 5-lever deterministic optimization pipeline, and harden rate limiting and retry deduplication.
 
-## Day 2 (2026-12-13) — Workload Management Dashboard & Unit Tests
+## Day 4 — 2026-12-15
+**Hours worked:** 7
+**Shipped today:** Verified official OpenAI, Anthropic, and Google pricing (`PRICING_SOURCES.md`, `MODEL_TIERS.md`); implemented the sequential 5-strategy deterministic optimization engine (`downgrade.ts`, `prompt-caching.ts`, `batch-processing.ts`, `smart-routing.ts`, `committed-use.ts`, `engine.ts`) with strict anti-double-counting and OpenAI Batch+Cache conflict rules; hardened `/api/extract-workload` with per-IP rate limiting (`src/lib/security/rate-limit.ts`), retry `idempotencyKey` deduplication, and token usage reconciliation; and expanded Vitest suites.
+**Learned:** Provider caching and batch rules interact asymmetrically—Anthropic allows stacking Batch API with prompt caching while OpenAI treats them as mutually exclusive tracks, so the engine must compare both rather than multiplying discounts blindly.
+**Stuck on:** Configuring Vitest on Windows where native `.node` addons are restricted; resolved cleanly by pinning `@rollup/wasm-node` in `package.json` overrides so tests run identically locally and in Linux CI.
+**Tomorrow:** Build Neon PostgreSQL persistence, PII-safe public shareable reports, the light-themed B2B SaaS UI, and expand coverage to six LLM providers.
 
-### Completed
-- Built workload creation, editing, deletion, and browser `localStorage` persistence (`src/components/optimizer-dashboard.tsx`).
-- Added automated cost engine unit tests (`src/lib/cost-engine.test.ts`).
-- Documented Day 1 architecture and build progress (`ARCHITECTURE.md`, `BUILD_LOG.md`).
-
----
-
-## Day 3 (2026-12-14) — Gemini Workload Extraction API & Shared Daily Budget Guard
-
-### Completed
-- Implemented server-side Gemini workload extraction endpoint (`app/api/extract-workload/route.ts`).
-- Added structured JSON extraction prompt (`src/lib/ai/prompts.ts`) and Zod extraction validation (`src/lib/ai/workload-extraction-schema.ts`).
-- Implemented atomic `$5/day` UTC shared budget reservation using Upstash Redis Lua scripts (`src/lib/ai/daily-budget.ts`).
-
----
-
-## Day 4 (2026-12-15) — Verified Pricing, Deterministic Optimization Engine & Hardened AI Controls
-
-### Completed
-- Verified real OpenAI, Anthropic, and Google Gemini rate cards (standard, prompt caching, cache write/read, minimum prefix tokens, and Batch API stacking rules) in `src/data/model-pricing.ts`, `PRICING_SOURCES.md`, and `MODEL_TIERS.md`.
-- Implemented modular deterministic optimization engine (`src/lib/optimization/`):
-  - Strategy 1: Approval-gated model downgrade with quality caveats (`downgrade.ts`)
-  - Strategy 2: Prompt caching with provider minimum token enforcement (`prompt-caching.ts`)
-  - Strategy 3: Batch processing respecting provider stacking prohibitions (`batch-processing.ts`)
-  - Strategy 4: Segment-aware smart routing (`smart-routing.ts`)
-  - Strategy 5: Meterline 20% committed-use reduction on remaining eligible spend (`committed-use.ts`)
-- Hardened `/api/extract-workload` (`src/lib/ai/extract-workload-handler.ts`) and `src/lib/ai/daily-budget.ts` with retry idempotency, token-usage reconciliation, per-IP rate limiting (`src/lib/security/rate-limit.ts`), and `.strict()` Zod validation.
-- Added automated optimization engine and LLM budget/validation tests (`src/lib/optimization/engine.test.ts`, `src/lib/ai/extraction-and-budget.test.ts`).
-
-### Verification
-- `npx tsc --noEmit`: Passed
-- `npm test`: Passed (21 tests across 4 files in full working tree)
-
-### Next Steps (Day 5 & Day 6)
-- Commit Neon PostgreSQL persistence, PII-stripped shareable reports, and light-themed B2B SaaS pages (`/`, `/analyze`, `/dashboard`, `/reports/[shareId]`).
-- Commit GitHub Actions CI workflow, complete customer discovery notes, and verify production deployment + mobile Lighthouse scores.
+## Day 5 — 2026-12-16
+**Hours worked:** 8
+**Shipped today:** Built Neon PostgreSQL persistence (`db/migrations/001_initial_schema.sql`, `src/lib/database/`), PII-stripped public report sharing (`/reports/[shareId]`, `src/lib/reports/sanitize.ts`), and the light-themed B2B SaaS UI (`/`, `/analyze`, `/dashboard`, `StrategyWorkbench`, `CostAnalysisDashboard`, custom SVG/HTML waterfall & breakdown charts). Expanded the verified catalog to **six providers** (`OpenAI`, `Anthropic`, `Google`, `Mistral`, `DeepSeek`, `Groq`) with smallest/mid/flagship tiers, added task-type and quality-requirement filtering (`must_stay_frontier`, `good_enough`, `cheapest_that_works`), added **Top 3 Model Options** comparisons per workload, upgraded Gemini intake to multi-line `workloads[]` extraction, added optional `role` and `monthlySpendBand` lead capture, integrated **Resend** transactional report emails (`src/lib/email/resend.ts`), added dynamic `next/og` Open Graph savings images (`app/reports/[shareId]/opengraph-image.tsx`), configured `.github/workflows/ci.yml`, verified 23 passing Vitest tests, and finalized `README.md`, `ARCHITECTURE.md`, and entrepreneurial/product docs.
+**Learned:** Next.js 16 `cacheComponents` requires wrapping root layout navigation components that call `usePathname()` inside `<Suspense>` so dynamic routes like `/reports/[shareId]` prerender cleanly, and `next/og` `ImageResponse` pairs directly with dynamic route params for rich social previews.
+**Stuck on:** Coordinating live cloud credentials (`DATABASE_URL`, `RESEND_API_KEY`) and scheduling the three live customer discovery calls before final deployment.
+**Tomorrow:** Conduct and record 3 genuine customer conversations in `CUSTOMER_CONVERSATIONS.md`, deploy to Vercel with Neon/Upstash/Resend configured, capture screenshots/demo video for `README.md`, verify mobile Lighthouse thresholds (`>=85 / >=90 / >=90`), and push Day 6 commit.

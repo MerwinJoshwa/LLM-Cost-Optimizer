@@ -77,13 +77,91 @@ function getDefaultRoutingSegments(
     ];
   }
 
+  if (provider === "Mistral") {
+    return [
+      {
+        tier: "simple",
+        label: "Simple classification & tagging",
+        share: 0.5,
+        provider: "Mistral",
+        model: "mistral-small-4",
+      },
+      {
+        tier: "standard",
+        label: "Standard reasoning & RAG",
+        share: 0.35,
+        provider: "Mistral",
+        model: "magistral-small",
+      },
+      {
+        tier: "complex",
+        label: "Complex synthesis & code",
+        share: 0.15,
+        provider: "Mistral",
+        model: "mistral-large-4",
+      },
+    ];
+  }
+
+  if (provider === "DeepSeek") {
+    return [
+      {
+        tier: "simple",
+        label: "Simple off-peak / lightweight",
+        share: 0.5,
+        provider: "DeepSeek",
+        model: "deepseek-flash-offpeak",
+      },
+      {
+        tier: "standard",
+        label: "Standard chat & extraction",
+        share: 0.35,
+        provider: "DeepSeek",
+        model: "deepseek-flash",
+      },
+      {
+        tier: "complex",
+        label: "Complex reasoning & code",
+        share: 0.15,
+        provider: "DeepSeek",
+        model: "deepseek-v4-pro",
+      },
+    ];
+  }
+
+  if (provider === "Groq") {
+    return [
+      {
+        tier: "simple",
+        label: "Simple fast classification",
+        share: 0.5,
+        provider: "Groq",
+        model: "llama-3.1-8b-instant",
+      },
+      {
+        tier: "standard",
+        label: "Standard MoE generation",
+        share: 0.35,
+        provider: "Groq",
+        model: "llama-4-maverick-17b",
+      },
+      {
+        tier: "complex",
+        label: "Complex 70B synthesis",
+        share: 0.15,
+        provider: "Groq",
+        model: "llama-3.3-70b-versatile",
+      },
+    ];
+  }
+
   return [
     {
       tier: "simple",
       label: "Simple extraction & classification",
       share: 0.5,
       provider: "Google",
-      model: "gemini-2.5-flash",
+      model: "gemini-2.5-flash-lite",
     },
     {
       tier: "standard",
@@ -110,8 +188,6 @@ export function evaluateSmartRouting(
   result: SmartRoutingStrategyResult;
   costAfterRouting: number;
 } {
-  // If workload already sits on a budget tier and no custom routing segments were provided,
-  // multi-tier routing back up to flagship would increase cost.
   const hasCustomSegments =
     Array.isArray(workload.routingSegments) &&
     workload.routingSegments.length > 0;
@@ -221,8 +297,6 @@ export function evaluateSmartRouting(
       (segOutputTokens / 1_000_000) * segPricing.outputPricePerMillion
     );
 
-    // Evaluate the exact same caching + batch eligibility rules on each segment's model
-    // so comparing against `costBeforeRouting` never double-counts Strategies 2 or 3.
     const cacheEval = evaluatePromptCaching(
       segWorkload,
       segPricing,
@@ -299,8 +373,8 @@ export function evaluateSmartRouting(
       savingsPercentage: savingsPct,
       segments: segmentsBreakdown,
       assumptions: [
-        "Each traffic segment is priced independently using its assigned model's token rates and applicable caching/batch rules.",
-        "Compared directly against post-cache/post-batch single-model cost to eliminate double-counting.",
+        "Assumed 50% simple / 35% standard / 15% complex traffic split because typical SaaS support and extraction logs exhibit heavy-tailed complexity where half of requests are routine classification or formatting.",
+        "Each traffic segment is priced independently using its assigned model's token rates and applicable caching/batch rules against post-cache/post-batch spend.",
       ],
       tradeOffs: [
         "Requires a lightweight classifier or rule-based router (latency overhead ~5–30ms) to score request complexity.",

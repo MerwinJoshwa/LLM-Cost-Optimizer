@@ -7,6 +7,8 @@ const MODEL_ALIASES: Record<string, { provider: Provider; model: string }> = {
   "claude-3-5-sonnet": { provider: "Anthropic", model: "claude-sonnet" },
   "claude-sonnet-4": { provider: "Anthropic", model: "claude-sonnet" },
   "gemini-2.5-flash-latest": { provider: "Google", model: "gemini-2.5-flash" },
+  "deepseek-chat": { provider: "DeepSeek", model: "deepseek-flash" },
+  "deepseek-reasoner": { provider: "DeepSeek", model: "deepseek-v4-pro" },
 };
 
 export function resolveModelKey(provider: Provider, model: string): string {
@@ -51,5 +53,5 @@ export function getAvailableModels(provider: Provider): ModelPricing[] {
 }
 
 export function getAllProviders(): Provider[] {
-  return ["OpenAI", "Anthropic", "Google"];
+  return ["OpenAI", "Anthropic", "Google", "Mistral", "DeepSeek", "Groq"];
 }

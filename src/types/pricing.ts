@@ -1,4 +1,4 @@
-import type { Provider } from "./workload";
+import type { Provider, TaskType } from "./workload";
 
 export type ModelTier = "budget" | "mid" | "flagship";
 
@@ -49,6 +49,11 @@ export type ModelPricing = {
   cachePricing?: CachePricingSpec;
   batchPricing?: BatchPricingSpec;
   recommendedDowngrade?: DowngradeTarget | null;
+
+  /** Task types where this model meets strong production quality bars. */
+  recommendedTasks?: TaskType[];
+  qualitySummary?: string;
+  benchmarkSourceUrl?: string;
 
   effectiveDate?: string;
   sourceUrl?: string;

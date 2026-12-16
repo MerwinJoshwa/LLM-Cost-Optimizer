@@ -1,28 +1,21 @@
-# Model Tiers & Downgrade Policy
+# Model Tiers & Task-Type Quality Matrix
 
-Meterline classifies verified models into three operational tiers (`budget`, `mid`, `flagship`) in `src/data/model-pricing.ts` and requires explicit user approval before counting downgrade savings.
+Meterline groups verified models across all **six supported providers** (`OpenAI`, `Anthropic`, `Google`, `Mistral`, `DeepSeek`, `Groq`) into `flagship`, `mid`, and `budget` tiers mapped to the six workload task types.
 
-## Tier Classification
+## Quality Tiers by Task Type
 
-| Provider | Budget Tier | Mid Tier | Flagship Tier |
-| :--- | :--- | :--- | :--- |
-| OpenAI | `gpt-4.1-nano`, `gpt-4o-mini` | `gpt-4.1-mini` | `gpt-4.1`, `gpt-4o`, `gpt-5` |
-| Anthropic | `claude-haiku-5-5` | `claude-sonnet-5-5`, `claude-sonnet` | `claude-opus-5-5` |
-| Google | `gemini-flash`, `gemini-2.5-flash` | — | `gemini-2.5-pro` |
+| Task Type | Flagship (`must_stay_frontier`) | Mid-Tier (`good_enough`) | Smallest / Budget (`cheapest_that_works`) | Primary Sources |
+| :--- | :--- | :--- | :--- | :--- |
+| **Chat** | `gpt-5`, `gpt-4.1`, `claude-opus-5-5`, `gemini-2.5-pro`, `mistral-large-4`, `llama-3.3-70b-versatile` | `gpt-4.1-mini`, `claude-sonnet-5-5`, `gemini-2.5-flash`, `magistral-small`, `deepseek-flash`, `llama-4-maverick-17b` | `gpt-4.1-nano`, `gpt-4o-mini`, `claude-haiku-5-5`, `gemini-2.5-flash-lite`, `mistral-small-4`, `deepseek-flash-offpeak`, `llama-3.1-8b-instant` | [LMArena](https://lmarena.ai/), [Artificial Analysis](https://artificialanalysis.ai/) |
+| **Classification / Extraction** | `gpt-5`, `gpt-4.1` | `gpt-4.1-mini`, `claude-sonnet-5-5`, `gemini-2.5-flash`, `deepseek-flash`, `llama-4-maverick-17b` | `gpt-4.1-nano`, `claude-haiku-5-5`, `gemini-2.5-flash-lite`, `ministral-3-3b`, `mistral-small-4`, `deepseek-flash-offpeak`, `llama-3.1-8b-instant` | [Artificial Analysis](https://artificialanalysis.ai/), [Mistral Docs](https://mistral.ai/pricing/), [Groq Docs](https://console.groq.com/docs/pricing) |
+| **Summarisation** | `gpt-5`, `gpt-4.1`, `claude-opus-5-5`, `gemini-2.5-pro`, `mistral-large-4`, `deepseek-v4-pro`, `llama-3.3-70b-versatile` | `gpt-4.1-mini`, `claude-sonnet-5-5`, `gemini-2.5-flash`, `magistral-small`, `deepseek-flash`, `llama-4-maverick-17b` | `gpt-4.1-nano`, `claude-haiku-5-5`, `gemini-2.5-flash-lite`, `mistral-small-4`, `deepseek-flash-offpeak` | [LMArena](https://lmarena.ai/), [Artificial Analysis](https://artificialanalysis.ai/) |
+| **Code Generation** | `gpt-5`, `gpt-4.1`, `claude-opus-5-5`, `gemini-2.5-pro`, `mistral-large-4`, `deepseek-v4-pro`, `llama-3.3-70b-versatile` | `gpt-4.1-mini`, `claude-sonnet-5-5`, `gemini-2.5-flash`, `magistral-small`, `deepseek-flash` | *(Excluded from budget downgrade by default; code quality degrades sharply on 3B–8B models)* | [LMArena](https://lmarena.ai/), [Anthropic](https://www.anthropic.com/pricing), [DeepSeek](https://api-docs.deepseek.com/quick_start/pricing) |
+| **RAG / Q&A** | `gpt-5`, `gpt-4.1`, `claude-opus-5-5`, `gemini-2.5-pro`, `mistral-large-4`, `deepseek-v4-pro`, `llama-3.3-70b-versatile` | `gpt-4.1-mini`, `claude-sonnet-5-5`, `gemini-2.5-flash`, `magistral-small`, `deepseek-flash`, `llama-4-maverick-17b` | *(Excluded from smallest 3B/8B tiers to protect citation faithfulness)* | [Artificial Analysis](https://artificialanalysis.ai/), [Google AI Pricing](https://ai.google.dev/gemini-api/docs/pricing) |
+| **Agentic / Multi-Step** | `gpt-5`, `gpt-4.1`, `claude-opus-5-5`, `gemini-2.5-pro`, `mistral-large-4`, `deepseek-v4-pro` | `claude-sonnet-5-5` | *(Excluded from budget downgrade; multi-step tool reliability requires mid/flagship models)* | [LMArena](https://lmarena.ai/), [Anthropic](https://www.anthropic.com/pricing) |
 
-## Default Downgrade Paths & Quality Caveats
+## Where Judgment Was Used
 
-- `gpt-4.1` → `gpt-4.1-mini`: Saves 80% on token rates. Caveat: evaluate multi-step reasoning and strict schema edge cases on a representative prompt set before switching.
-- `gpt-4.1-mini` → `gpt-4.1-nano`: Saves 75% on token rates. Caveat: suitable primarily for narrow classification, triage, and simple extraction.
-- `gpt-4o` → `gpt-4o-mini`: Saves 94% on token rates. Caveat: lower reasoning depth and multimodal nuance.
-- `gpt-5` → `gpt-4.1-mini`: Saves 68% input / 84% output. Caveat: frontier reasoning tasks should remain on `gpt-5` (consider Smart Routing instead of a full downgrade).
-- `claude-opus-5-5` → `claude-sonnet-5-5`: Halves input and output spend. Caveat: long-horizon agentic reliability may differ on hardest tasks.
-- `claude-sonnet-5-5` → `claude-haiku-5-5`: Cuts token rates by 95% (<=100K prompts). Caveat: significant capability step-down for complex coding or open-ended synthesis.
-- `gemini-2.5-pro` → `gemini-2.5-flash`: Saves 76% input / 75% output (<=200K prompts). Caveat: verify complex logic and code synthesis quality.
-
-## Default Smart Routing Splits (Strategy 4)
-
-When Smart Routing is enabled without custom user segment percentages, Meterline models a 3-tier split on the same provider:
-- **50% Simple** → Budget model
-- **35% Standard** → Mid-tier model (or Flash on Google)
-- **15% Complex** → Flagship model
+1. **Protecting Code Generation, RAG, and Agentic Tasks from Aggressive Budget Downgrades:** Even when a user picks `cheapest_that_works`, `src/data/model-pricing.ts` excludes 3B/8B/nano models from `code_generation`, `rag_qa`, and `agentic_multi_step` `recommendedTasks` because small models fail multi-tool schemas and hallucinate grounded citations.
+2. **Same-Provider Continuity vs. Cross-Provider Top-3 Comparison:** Strategy 1 prefers same-provider downgrades first (zero SDK rewrite) when a qualifying lower-tier model exists on that provider, while the **Top 3 Model Options** panel surfaces cross-provider alternatives (`DeepSeek`, `Groq`, `Mistral`, `Google`) alongside migration trade-offs.
+3. **DeepSeek Peak vs. Off-Peak Treatment:** Because DeepSeek discounts off-peak UTC hours by 50%, Meterline prices standard continuous workloads at peak rates (`deepseek-flash`, `deepseek-v4-pro`) and models off-peak savings as an async scheduling/downgrade choice (`deepseek-flash-offpeak`) rather than assuming 100% off-peak traffic.
+4. **Default Smart Routing Split (50% / 35% / 15%):** Assumed half of general support/chat traffic can route to smallest models, 35% to mid-tier, and 15% escalated to flagship; users must opt in explicitly to count routing savings.

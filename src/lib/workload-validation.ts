@@ -2,11 +2,35 @@ import { z } from "zod";
 import { findModelPricing } from "./pricing";
 import type { Provider } from "../types/workload";
 
+export const PROVIDER_ENUM = z.enum([
+  "OpenAI",
+  "Anthropic",
+  "Google",
+  "Mistral",
+  "DeepSeek",
+  "Groq",
+]);
+
+export const TASK_TYPE_ENUM = z.enum([
+  "chat",
+  "classification_extraction",
+  "summarisation",
+  "code_generation",
+  "rag_qa",
+  "agentic_multi_step",
+]);
+
+export const QUALITY_REQUIREMENT_ENUM = z.enum([
+  "must_stay_frontier",
+  "good_enough",
+  "cheapest_that_works",
+]);
+
 export const routingSegmentSchema = z.object({
   tier: z.enum(["simple", "standard", "complex"]),
   label: z.string().trim().min(1).max(60),
   share: z.number().min(0).max(1),
-  provider: z.enum(["OpenAI", "Anthropic", "Google"]),
+  provider: PROVIDER_ENUM,
   model: z.string().min(1),
 });
 
@@ -17,7 +41,7 @@ export const workloadSchema = z
       .trim()
       .min(2, "Workload name must contain at least 2 characters")
       .max(120, "Workload name must be 120 characters or fewer"),
-    provider: z.enum(["OpenAI", "Anthropic", "Google"]),
+    provider: PROVIDER_ENUM,
     model: z.string().trim().min(1, "Select a model"),
     monthlyInputTokens: z
       .number()
@@ -33,6 +57,10 @@ export const workloadSchema = z
       .positive("Requests must be greater than zero"),
     cachingEligible: z.boolean(),
     batchEligible: z.boolean(),
+    taskType: TASK_TYPE_ENUM.optional(),
+    qualityRequirement: QUALITY_REQUIREMENT_ENUM.optional(),
+    avgInputTokensPerRequest: z.number().nonnegative().optional(),
+    avgOutputTokensPerRequest: z.number().nonnegative().optional(),
     useCase: z
       .enum([
         "support",
@@ -50,6 +78,7 @@ export const workloadSchema = z
     latencyTolerance: z.enum(["realtime", "flexible_24h"]).optional(),
     downgradeApproved: z.boolean().optional(),
     approvedDowngradeModel: z.string().nullable().optional(),
+    approvedDowngradeProvider: PROVIDER_ENUM.nullable().optional(),
     routingEnabled: z.boolean().optional(),
     routingSegments: z.array(routingSegmentSchema).optional(),
     committedUseEligible: z.boolean().optional(),
@@ -65,7 +94,11 @@ export const workloadSchema = z
       });
     }
 
-    if (val.routingEnabled && val.routingSegments && val.routingSegments.length > 0) {
+    if (
+      val.routingEnabled &&
+      val.routingSegments &&
+      val.routingSegments.length > 0
+    ) {
       const sum = val.routingSegments.reduce((acc, s) => acc + s.share, 0);
       if (Math.abs(sum - 1) > 0.01) {
         ctx.addIssue({

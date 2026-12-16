@@ -184,4 +184,103 @@ describe("Deterministic Optimization Engine", () => {
     expect(lowPortfolio.totalMonthlySavings).toBeLessThan(50);
     expect(lowPortfolio.conversionState).toBe("no_significant_savings");
   });
+
+  it("supports all 6 providers, respects qualityRequirement, and returns top 3 model options", () => {
+    const sixProviderWorkloads: Workload[] = [
+      {
+        id: "p-openai",
+        name: "OpenAI Support",
+        provider: "OpenAI",
+        model: "gpt-4.1",
+        taskType: "chat",
+        qualityRequirement: "must_stay_frontier",
+        monthlyInputTokens: 10_000_000,
+        monthlyOutputTokens: 2_000_000,
+        requestsPerMonth: 10_000,
+        cachingEligible: false,
+        batchEligible: false,
+      },
+      {
+        id: "p-anthropic",
+        name: "Anthropic Coding",
+        provider: "Anthropic",
+        model: "claude-opus-5-5",
+        taskType: "code_generation",
+        qualityRequirement: "good_enough",
+        monthlyInputTokens: 5_000_000,
+        monthlyOutputTokens: 1_000_000,
+        requestsPerMonth: 5_000,
+        cachingEligible: false,
+        batchEligible: false,
+      },
+      {
+        id: "p-google",
+        name: "Gemini RAG",
+        provider: "Google",
+        model: "gemini-2.5-pro",
+        taskType: "rag_qa",
+        qualityRequirement: "good_enough",
+        monthlyInputTokens: 5_000_000,
+        monthlyOutputTokens: 1_000_000,
+        requestsPerMonth: 5_000,
+        cachingEligible: false,
+        batchEligible: false,
+      },
+      {
+        id: "p-mistral",
+        name: "Mistral Summarizer",
+        provider: "Mistral",
+        model: "mistral-large-4",
+        taskType: "summarisation",
+        qualityRequirement: "cheapest_that_works",
+        monthlyInputTokens: 5_000_000,
+        monthlyOutputTokens: 1_000_000,
+        requestsPerMonth: 5_000,
+        cachingEligible: false,
+        batchEligible: true,
+      },
+      {
+        id: "p-deepseek",
+        name: "DeepSeek Pipeline",
+        provider: "DeepSeek",
+        model: "deepseek-v4-pro",
+        taskType: "code_generation",
+        qualityRequirement: "good_enough",
+        monthlyInputTokens: 5_000_000,
+        monthlyOutputTokens: 1_000_000,
+        requestsPerMonth: 5_000,
+        cachingEligible: true,
+        batchEligible: false,
+      },
+      {
+        id: "p-groq",
+        name: "Groq Classifier",
+        provider: "Groq",
+        model: "llama-3.3-70b-versatile",
+        taskType: "classification_extraction",
+        qualityRequirement: "cheapest_that_works",
+        monthlyInputTokens: 5_000_000,
+        monthlyOutputTokens: 1_000_000,
+        requestsPerMonth: 5_000,
+        cachingEligible: false,
+        batchEligible: true,
+      },
+    ];
+
+    const portfolio = optimizePortfolio(sixProviderWorkloads);
+    expect(portfolio.workloadCount).toBe(6);
+    expect(portfolio.byProvider).toHaveLength(6);
+
+    for (const item of portfolio.workloads) {
+      expect(item.topModelOptions.length).toBeGreaterThanOrEqual(2);
+      expect(item.topModelOptions.length).toBeLessThanOrEqual(3);
+    }
+
+    // must_stay_frontier should never recommend a budget/mid downgrade
+    const frontierRes = portfolio.workloads[0];
+    if (frontierRes.strategies.modelDowngrade.recommendedModel) {
+      const recOpt = frontierRes.topModelOptions.find((o) => o.isRecommended);
+      expect(recOpt?.tier).toBe("flagship");
+    }
+  });
 });

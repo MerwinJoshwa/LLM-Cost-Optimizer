@@ -21,7 +21,7 @@ export function optimizeWorkload(
   const baseline = calculateWorkloadCost(workload);
   const baselinePricing = getModelPricing(workload.provider, workload.model);
 
-  // 1. Model downgrade (requires user approval to apply to pipeline)
+  // 1. Model downgrade (task/quality aware; requires user approval to apply to pipeline)
   const downgrade = evaluateModelDowngrade(
     workload,
     baselinePricing,
@@ -105,10 +105,10 @@ export function optimizeWorkload(
     totalMonthlySavings,
     totalAnnualSavings: roundUsd(totalMonthlySavings * 12),
     totalSavingsPercentage: totalSavingsPct,
-    activeModelAfterOptimization:
-      routing.result.applied
-        ? "Multi-model smart routing"
-        : downgrade.activePricing.model,
+    activeModelAfterOptimization: routing.result.applied
+      ? "Multi-model smart routing"
+      : downgrade.activePricing.model,
+    topModelOptions: downgrade.topModelOptions,
     strategies: {
       modelDowngrade: downgrade.result,
       promptCaching: caching.result,
@@ -215,7 +215,9 @@ export function optimizePortfolio(
       );
     }
 
-    const stratEntries: Array<[StrategyAggregate["id"], { applied: boolean; appliedSavings: number }]> = [
+    const stratEntries: Array<
+      [StrategyAggregate["id"], { applied: boolean; appliedSavings: number }]
+    > = [
       ["model_downgrade", r.strategies.modelDowngrade],
       ["prompt_caching", r.strategies.promptCaching],
       ["batch_processing", r.strategies.batchProcessing],

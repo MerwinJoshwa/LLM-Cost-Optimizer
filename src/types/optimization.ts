@@ -1,3 +1,4 @@
+import type { ModelTier } from "./pricing";
 import type { Provider, RoutingSegmentTier } from "./workload";
 
 export type StrategyId =
@@ -12,6 +13,20 @@ export type StrategyStatus =
   | "recommended_pending_approval"
   | "not_applicable"
   | "skipped_conflict";
+
+export type ModelComparisonOption = {
+  provider: Provider;
+  model: string;
+  displayName: string;
+  tier: ModelTier;
+  monthlyCost: number;
+  monthlySavingsVsBaseline: number;
+  savingsPercentage: number;
+  tradeOff: string;
+  sourceUrl: string;
+  isCurrent: boolean;
+  isRecommended: boolean;
+};
 
 export type DowngradeStrategyResult = {
   id: "model_downgrade";
@@ -127,6 +142,7 @@ export type WorkloadOptimizationResult = {
   totalAnnualSavings: number;
   totalSavingsPercentage: number;
   activeModelAfterOptimization: string;
+  topModelOptions: ModelComparisonOption[];
   strategies: {
     modelDowngrade: DowngradeStrategyResult;
     promptCaching: CachingStrategyResult;

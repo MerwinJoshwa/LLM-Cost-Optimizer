@@ -1,9 +1,22 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Trash2, Pencil, Database, Sparkles, SlidersHorizontal } from "lucide-react";
-import type { Workload, Provider } from "../types/workload";
+import {
+  Plus,
+  Trash2,
+  Pencil,
+  Database,
+  Sparkles,
+  SlidersHorizontal,
+} from "lucide-react";
+import type {
+  Workload,
+  Provider,
+  TaskType,
+  QualityRequirement,
+} from "../types/workload";
 import { MODEL_PRICING } from "../data/model-pricing";
+import { getAllProviders } from "../lib/pricing";
 import { calculateCostBreakdowns } from "../lib/cost-engine";
 import { optimizePortfolio } from "../lib/optimization/engine";
 import { workloadSchema } from "../lib/workload-validation";
@@ -22,11 +35,15 @@ const emptyForm = {
   name: "",
   provider: "OpenAI" as Provider,
   model: "gpt-4.1",
-  monthlyInputTokens: "2000000",
-  monthlyOutputTokens: "500000",
+  taskType: "chat" as TaskType,
+  qualityRequirement: "good_enough" as QualityRequirement,
   requestsPerMonth: "20000",
+  avgInputTokensPerRequest: "1500",
+  avgOutputTokensPerRequest: "350",
   cachingEligible: false,
+  cacheableInputSharePct: "65",
   batchEligible: false,
+  batchEligibleSharePct: "100",
 };
 
 export default function OptimizerDashboard() {
@@ -38,6 +55,8 @@ export default function OptimizerDashboard() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [loaded, setLoaded] = useState(false);
+
+  const providers = getAllProviders();
 
   useEffect(() => {
     let active = true;
@@ -164,15 +183,32 @@ export default function OptimizerDashboard() {
     event.preventDefault();
     setError("");
 
+    const requestsPerMonth = Number(form.requestsPerMonth);
+    const avgIn = Number(form.avgInputTokensPerRequest);
+    const avgOut = Number(form.avgOutputTokensPerRequest);
+
+    const monthlyInputTokens = Math.round(requestsPerMonth * avgIn);
+    const monthlyOutputTokens = Math.round(requestsPerMonth * avgOut);
+
     const result = workloadSchema.safeParse({
       name: form.name,
       provider: form.provider,
       model: form.model,
-      monthlyInputTokens: Number(form.monthlyInputTokens),
-      monthlyOutputTokens: Number(form.monthlyOutputTokens),
-      requestsPerMonth: Number(form.requestsPerMonth),
+      taskType: form.taskType,
+      qualityRequirement: form.qualityRequirement,
+      requestsPerMonth,
+      avgInputTokensPerRequest: avgIn,
+      avgOutputTokensPerRequest: avgOut,
+      monthlyInputTokens,
+      monthlyOutputTokens,
       cachingEligible: form.cachingEligible,
+      cacheableInputShare: form.cachingEligible
+        ? Math.min(1, Math.max(0, Number(form.cacheableInputSharePct) / 100))
+        : undefined,
       batchEligible: form.batchEligible,
+      batchEligibleShare: form.batchEligible
+        ? Math.min(1, Math.max(0, Number(form.batchEligibleSharePct) / 100))
+        : undefined,
     });
 
     if (!result.success) {
@@ -205,15 +241,30 @@ export default function OptimizerDashboard() {
   function handleEdit(workload: Workload) {
     setEditingId(workload.id);
     setIntakeMode("manual");
+    const avgIn =
+      workload.avgInputTokensPerRequest ??
+      Math.round(workload.monthlyInputTokens / workload.requestsPerMonth);
+    const avgOut =
+      workload.avgOutputTokensPerRequest ??
+      Math.round(workload.monthlyOutputTokens / workload.requestsPerMonth);
+
     setForm({
       name: workload.name,
       provider: workload.provider,
       model: workload.model,
-      monthlyInputTokens: String(workload.monthlyInputTokens),
-      monthlyOutputTokens: String(workload.monthlyOutputTokens),
+      taskType: workload.taskType ?? "chat",
+      qualityRequirement: workload.qualityRequirement ?? "good_enough",
       requestsPerMonth: String(workload.requestsPerMonth),
+      avgInputTokensPerRequest: String(avgIn),
+      avgOutputTokensPerRequest: String(avgOut),
       cachingEligible: workload.cachingEligible,
+      cacheableInputSharePct: String(
+        Math.round((workload.cacheableInputShare ?? 0.65) * 100)
+      ),
       batchEligible: workload.batchEligible,
+      batchEligibleSharePct: String(
+        Math.round((workload.batchEligibleShare ?? 1) * 100)
+      ),
     });
 
     setError("");
@@ -234,9 +285,15 @@ export default function OptimizerDashboard() {
     );
   }
 
+  const computedPreviewMonthlyIn =
+    Number(form.requestsPerMonth || 0) *
+    Number(form.avgInputTokensPerRequest || 0);
+  const computedPreviewMonthlyOut =
+    Number(form.requestsPerMonth || 0) *
+    Number(form.avgOutputTokensPerRequest || 0);
+
   return (
     <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6">
-      {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#e4e1d8] pb-5">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-[#0f5c6e]">
@@ -246,16 +303,14 @@ export default function OptimizerDashboard() {
             Analyze Your LLM Spending
           </h1>
           <p className="mt-1 text-sm text-[#464e56]">
-            No account required. Describe a workload in plain English or enter
-            parameters manually to run deterministic FinOps optimization.
+            No account required. Describe workloads in plain English or enter
+            parameters across 6 providers to calculate deterministic FinOps
+            savings.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <span
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#e4e1d8] bg-white px-3 py-1.5 text-xs text-[#464e56]"
-            title="Persistence status"
-          >
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-[#e4e1d8] bg-white px-3 py-1.5 text-xs text-[#464e56]">
             <Database className="h-3.5 w-3.5 text-[#0f5c6e]" />
             {dbPersisted && workloads.length > 0
               ? "Synced to PostgreSQL"
@@ -337,7 +392,7 @@ export default function OptimizerDashboard() {
 
               <label className="space-y-1.5">
                 <span className="block text-xs font-medium text-[#14171a]">
-                  Provider
+                  Provider (6 supported)
                 </span>
                 <select
                   className="w-full rounded-md border border-[#cfcbc0] bg-white px-3 py-2 text-sm text-[#14171a]"
@@ -346,9 +401,11 @@ export default function OptimizerDashboard() {
                     handleProviderChange(e.target.value as Provider)
                   }
                 >
-                  <option value="OpenAI">OpenAI</option>
-                  <option value="Anthropic">Anthropic</option>
-                  <option value="Google">Google</option>
+                  {providers.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
                 </select>
               </label>
 
@@ -373,32 +430,43 @@ export default function OptimizerDashboard() {
 
               <label className="space-y-1.5">
                 <span className="block text-xs font-medium text-[#14171a]">
-                  Monthly input tokens
+                  Task type
                 </span>
-                <input
-                  type="number"
-                  min="1"
-                  className="w-full rounded-md border border-[#cfcbc0] bg-white px-3 py-2 text-sm tabular-nums text-[#14171a]"
-                  value={form.monthlyInputTokens}
-                  onChange={(e) =>
-                    updateForm("monthlyInputTokens", e.target.value)
-                  }
-                />
+                <select
+                  className="w-full rounded-md border border-[#cfcbc0] bg-white px-3 py-2 text-sm text-[#14171a]"
+                  value={form.taskType}
+                  onChange={(e) => updateForm("taskType", e.target.value)}
+                >
+                  <option value="chat">Chat</option>
+                  <option value="classification_extraction">
+                    Classification / Extraction
+                  </option>
+                  <option value="summarisation">Summarisation</option>
+                  <option value="code_generation">Code generation</option>
+                  <option value="rag_qa">RAG / Q&A</option>
+                  <option value="agentic_multi_step">
+                    Agentic / Multi-step
+                  </option>
+                </select>
               </label>
 
               <label className="space-y-1.5">
                 <span className="block text-xs font-medium text-[#14171a]">
-                  Monthly output tokens
+                  Quality requirement
                 </span>
-                <input
-                  type="number"
-                  min="0"
-                  className="w-full rounded-md border border-[#cfcbc0] bg-white px-3 py-2 text-sm tabular-nums text-[#14171a]"
-                  value={form.monthlyOutputTokens}
+                <select
+                  className="w-full rounded-md border border-[#cfcbc0] bg-white px-3 py-2 text-sm text-[#14171a]"
+                  value={form.qualityRequirement}
                   onChange={(e) =>
-                    updateForm("monthlyOutputTokens", e.target.value)
+                    updateForm("qualityRequirement", e.target.value)
                   }
-                />
+                >
+                  <option value="must_stay_frontier">Must stay frontier</option>
+                  <option value="good_enough">Good enough is fine</option>
+                  <option value="cheapest_that_works">
+                    Cheapest that works
+                  </option>
+                </select>
               </label>
 
               <label className="space-y-1.5">
@@ -416,30 +484,108 @@ export default function OptimizerDashboard() {
                 />
               </label>
 
-              <div className="flex flex-wrap items-center gap-6 sm:col-span-2 lg:col-span-3">
-                <label className="flex items-center gap-2 text-sm text-[#14171a]">
-                  <input
-                    type="checkbox"
-                    checked={form.cachingEligible}
-                    onChange={(e) =>
-                      updateForm("cachingEligible", e.target.checked)
-                    }
-                    className="h-4 w-4 accent-[#0f5c6e]"
-                  />
-                  Caching eligible (repeats system prompt or document prefix)
-                </label>
+              <label className="space-y-1.5">
+                <span className="block text-xs font-medium text-[#14171a]">
+                  Avg input tokens / request
+                </span>
+                <input
+                  type="number"
+                  min="1"
+                  className="w-full rounded-md border border-[#cfcbc0] bg-white px-3 py-2 text-sm tabular-nums text-[#14171a]"
+                  value={form.avgInputTokensPerRequest}
+                  onChange={(e) =>
+                    updateForm("avgInputTokensPerRequest", e.target.value)
+                  }
+                />
+              </label>
 
-                <label className="flex items-center gap-2 text-sm text-[#14171a]">
-                  <input
-                    type="checkbox"
-                    checked={form.batchEligible}
-                    onChange={(e) =>
-                      updateForm("batchEligible", e.target.checked)
-                    }
-                    className="h-4 w-4 accent-[#0f5c6e]"
-                  />
-                  Batch eligible (tolerates up to 24h async turnaround)
-                </label>
+              <label className="space-y-1.5">
+                <span className="block text-xs font-medium text-[#14171a]">
+                  Avg output tokens / request
+                </span>
+                <input
+                  type="number"
+                  min="0"
+                  className="w-full rounded-md border border-[#cfcbc0] bg-white px-3 py-2 text-sm tabular-nums text-[#14171a]"
+                  value={form.avgOutputTokensPerRequest}
+                  onChange={(e) =>
+                    updateForm("avgOutputTokensPerRequest", e.target.value)
+                  }
+                />
+              </label>
+
+              <div className="flex flex-col justify-end text-xs text-[#656e78] tabular-nums">
+                <span>
+                  Monthly volume:{" "}
+                  <strong className="text-[#14171a]">
+                    {formatExactNumber(computedPreviewMonthlyIn)}
+                  </strong>{" "}
+                  in /{" "}
+                  <strong className="text-[#14171a]">
+                    {formatExactNumber(computedPreviewMonthlyOut)}
+                  </strong>{" "}
+                  out
+                </span>
+              </div>
+
+              <div className="grid gap-3 rounded-md border border-[#e4e1d8] bg-[#faf9f6] p-3 sm:col-span-2 lg:col-span-3 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <label className="flex items-center gap-2 text-sm text-[#14171a]">
+                    <input
+                      type="checkbox"
+                      checked={form.cachingEligible}
+                      onChange={(e) =>
+                        updateForm("cachingEligible", e.target.checked)
+                      }
+                      className="h-4 w-4 accent-[#0f5c6e]"
+                    />
+                    Has repeated system prompt / shared prefix
+                  </label>
+                  {form.cachingEligible && (
+                    <label className="block text-xs text-[#464e56]">
+                      Repeated prefix share (%)
+                      <input
+                        type="number"
+                        min="1"
+                        max="95"
+                        value={form.cacheableInputSharePct}
+                        onChange={(e) =>
+                          updateForm("cacheableInputSharePct", e.target.value)
+                        }
+                        className="ml-2 w-20 rounded border border-[#cfcbc0] bg-white px-2 py-1 text-xs tabular-nums"
+                      />
+                    </label>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <label className="flex items-center gap-2 text-sm text-[#14171a]">
+                    <input
+                      type="checkbox"
+                      checked={form.batchEligible}
+                      onChange={(e) =>
+                        updateForm("batchEligible", e.target.checked)
+                      }
+                      className="h-4 w-4 accent-[#0f5c6e]"
+                    />
+                    Can wait up to 24 hours (batch eligible)
+                  </label>
+                  {form.batchEligible && (
+                    <label className="block text-xs text-[#464e56]">
+                      Batch-eligible share (%)
+                      <input
+                        type="number"
+                        min="1"
+                        max="100"
+                        value={form.batchEligibleSharePct}
+                        onChange={(e) =>
+                          updateForm("batchEligibleSharePct", e.target.value)
+                        }
+                        className="ml-2 w-20 rounded border border-[#cfcbc0] bg-white px-2 py-1 text-xs tabular-nums"
+                      />
+                    </label>
+                  )}
+                </div>
               </div>
 
               {error && (
@@ -550,6 +696,11 @@ export default function OptimizerDashboard() {
                       <td className="py-3 pr-3 font-medium text-[#14171a]">
                         <div>{item.workloadName}</div>
                         <div className="mt-0.5 flex flex-wrap gap-1.5 text-[11px] font-normal text-[#656e78]">
+                          {workload.taskType && (
+                            <span className="rounded bg-[#f3f1ec] px-1.5 py-0.5">
+                              {workload.taskType.replace(/_/g, " ")}
+                            </span>
+                          )}
                           {workload.cachingEligible && (
                             <span className="rounded bg-[#f3f1ec] px-1.5 py-0.5">
                               Cacheable
@@ -570,7 +721,9 @@ export default function OptimizerDashboard() {
                       </td>
                       <td className="py-3 px-3 text-right text-xs text-[#464e56]">
                         <div>{formatExactNumber(workload.monthlyInputTokens)}</div>
-                        <div>{formatExactNumber(workload.monthlyOutputTokens)}</div>
+                        <div>
+                          {formatExactNumber(workload.monthlyOutputTokens)}
+                        </div>
                       </td>
                       <td className="py-3 px-3 text-right text-[#464e56]">
                         {formatUsd(item.inputCost)}
@@ -613,7 +766,6 @@ export default function OptimizerDashboard() {
         )}
       </section>
 
-      {/* Deterministic Optimization Workbench */}
       {optimization && (
         <StrategyWorkbench
           workloads={workloads}

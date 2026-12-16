@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { workloadExtractionSchema } from "./workload-extraction-schema";
+import {
+  multiWorkloadExtractionSchema,
+  workloadExtractionSchema,
+} from "./workload-extraction-schema";
 import {
   reserveDailyBudget,
   reconcileDailyBudgetUsage,
@@ -68,6 +71,49 @@ describe("LLM workload extraction Zod validation", () => {
       estimatedCostUsd: 999,
     });
     expect(unexpectedField.success).toBe(false);
+  });
+
+  it("validates multi-line plain-English extractions and rejects empty workloads array", () => {
+    const multi = multiWorkloadExtractionSchema.safeParse({
+      workloads: [
+        {
+          name: "Support Bot",
+          provider: "OpenAI",
+          model: "gpt-4.1",
+          monthlyInputTokens: 60_000_000,
+          monthlyOutputTokens: 12_000_000,
+          requestsPerMonth: 40_000,
+          cachingEligible: true,
+          batchEligible: false,
+          taskType: "chat",
+          qualityRequirement: "good_enough",
+          cacheableInputShare: 0.7,
+          batchEligibleShare: 0,
+          inferredFields: ["monthlyInputTokens", "monthlyOutputTokens"],
+          missingFields: [],
+        },
+        {
+          name: "Nightly Ticket Tagging",
+          provider: "Mistral",
+          model: "mistral-small-4",
+          monthlyInputTokens: null,
+          monthlyOutputTokens: null,
+          requestsPerMonth: 200_000,
+          cachingEligible: false,
+          batchEligible: true,
+          taskType: "classification_extraction",
+          qualityRequirement: "cheapest_that_works",
+          cacheableInputShare: null,
+          batchEligibleShare: 1.0,
+          inferredFields: ["taskType", "batchEligible"],
+          missingFields: ["monthlyInputTokens", "monthlyOutputTokens"],
+        },
+      ],
+    });
+    expect(multi.success).toBe(true);
+
+    const empty = multiWorkloadExtractionSchema.safeParse({ workloads: [] });
+    expect(empty.success).toBe(false);
   });
 });
 

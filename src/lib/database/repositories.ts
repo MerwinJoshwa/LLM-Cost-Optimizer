@@ -56,6 +56,10 @@ export async function saveAnalysisSession(options: {
   for (const w of options.workloads) {
     const workloadId = normalizeUuid(w.id);
     const config = {
+      taskType: w.taskType ?? null,
+      qualityRequirement: w.qualityRequirement ?? null,
+      avgInputTokensPerRequest: w.avgInputTokensPerRequest ?? null,
+      avgOutputTokensPerRequest: w.avgOutputTokensPerRequest ?? null,
       useCase: w.useCase ?? null,
       cacheableInputShare: w.cacheableInputShare ?? null,
       cacheHitRate: w.cacheHitRate ?? null,
@@ -63,6 +67,7 @@ export async function saveAnalysisSession(options: {
       latencyTolerance: w.latencyTolerance ?? null,
       downgradeApproved: w.downgradeApproved ?? false,
       approvedDowngradeModel: w.approvedDowngradeModel ?? null,
+      approvedDowngradeProvider: w.approvedDowngradeProvider ?? null,
       routingEnabled: w.routingEnabled ?? false,
       routingSegments: w.routingSegments ?? null,
       committedUseEligible: w.committedUseEligible ?? true,
@@ -163,6 +168,17 @@ export async function getAnalysisSession(sessionId: string): Promise<{
       requestsPerMonth: Number(row.requests_per_month),
       cachingEligible: Boolean(row.caching_eligible),
       batchEligible: Boolean(row.batch_eligible),
+      taskType: (cfg.taskType as Workload["taskType"]) ?? undefined,
+      qualityRequirement:
+        (cfg.qualityRequirement as Workload["qualityRequirement"]) ?? undefined,
+      avgInputTokensPerRequest:
+        typeof cfg.avgInputTokensPerRequest === "number"
+          ? cfg.avgInputTokensPerRequest
+          : undefined,
+      avgOutputTokensPerRequest:
+        typeof cfg.avgOutputTokensPerRequest === "number"
+          ? cfg.avgOutputTokensPerRequest
+          : undefined,
       useCase: (cfg.useCase as Workload["useCase"]) ?? undefined,
       cacheableInputShare:
         typeof cfg.cacheableInputShare === "number"
@@ -181,6 +197,9 @@ export async function getAnalysisSession(sessionId: string): Promise<{
         typeof cfg.approvedDowngradeModel === "string"
           ? cfg.approvedDowngradeModel
           : null,
+      approvedDowngradeProvider:
+        (cfg.approvedDowngradeProvider as Workload["approvedDowngradeProvider"]) ??
+        null,
       routingEnabled: Boolean(cfg.routingEnabled),
       routingSegments: Array.isArray(cfg.routingSegments)
         ? (cfg.routingSegments as Workload["routingSegments"])
@@ -264,9 +283,11 @@ export async function getPublicReportByShareId(shareId: string): Promise<{
 }
 
 export async function createNotificationRequestRecord(options: {
-  requestType: "committed_use_contact" | "price_drop_alert";
+  requestType: "committed_use_contact" | "price_drop_alert" | "report_saved";
   email: string;
   company?: string | null;
+  role?: string | null;
+  monthlySpendBand?: string | null;
   estimatedMonthlySpend?: number | null;
   estimatedMonthlySavings?: number | null;
   providers: string[];
@@ -282,6 +303,8 @@ export async function createNotificationRequestRecord(options: {
       request_type,
       email,
       company,
+      role,
+      monthly_spend_band,
       estimated_monthly_spend,
       estimated_monthly_savings,
       providers,
@@ -292,6 +315,8 @@ export async function createNotificationRequestRecord(options: {
       ${options.requestType},
       ${options.email},
       ${options.company ?? null},
+      ${options.role ?? null},
+      ${options.monthlySpendBand ?? null},
       ${options.estimatedMonthlySpend ?? null},
       ${options.estimatedMonthlySavings ?? null},
       ${JSON.stringify(options.providers)}::jsonb,

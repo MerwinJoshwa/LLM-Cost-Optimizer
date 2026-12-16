@@ -11,6 +11,7 @@ import {
   ExternalLink,
   Bell,
   ShieldCheck,
+  Mail,
 } from "lucide-react";
 import type { PortfolioOptimizationResult } from "../../types/optimization";
 import type { Workload } from "../../types/workload";
@@ -33,13 +34,20 @@ export default function StrategyWorkbench({
   const [reportTitle, setReportTitle] = useState(
     "Meterline LLM Cost Optimization Report"
   );
+  const [reportEmail, setReportEmail] = useState("");
+  const [reportCompany, setReportCompany] = useState("");
+  const [reportRole, setReportRole] = useState("");
+  const [reportSpendBand, setReportSpendBand] = useState("");
   const [reportLoading, setReportLoading] = useState(false);
   const [reportError, setReportError] = useState("");
   const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [emailSentNote, setEmailSentNote] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   const [contactEmail, setContactEmail] = useState("");
   const [contactCompany, setContactCompany] = useState("");
+  const [contactRole, setContactRole] = useState("");
+  const [contactSpendBand, setContactSpendBand] = useState("");
   const [contactNotes, setContactNotes] = useState("");
   const [contactStatus, setContactStatus] = useState<{
     type: "idle" | "loading" | "success" | "error";
@@ -52,10 +60,13 @@ export default function StrategyWorkbench({
     message?: string;
   }>({ type: "idle" });
 
-  async function handleGenerateReport() {
+  async function handleGenerateReport(e: React.FormEvent) {
+    e.preventDefault();
     setReportLoading(true);
     setReportError("");
     setShareUrl(null);
+    setEmailSentNote(null);
+
     try {
       const response = await fetch("/api/reports", {
         method: "POST",
@@ -64,6 +75,10 @@ export default function StrategyWorkbench({
           title: reportTitle,
           sessionId,
           workloads,
+          email: reportEmail.trim() || undefined,
+          company: reportCompany.trim() || undefined,
+          role: reportRole.trim() || undefined,
+          monthlySpendBand: reportSpendBand || undefined,
         }),
       });
       const result = await response.json();
@@ -71,6 +86,16 @@ export default function StrategyWorkbench({
         throw new Error(result.error || "Could not generate report.");
       }
       setShareUrl(result.url);
+      if (result.emailDelivery?.sent) {
+        setEmailSentNote(
+          "A copy of this report link has been emailed via Resend."
+        );
+      } else if (reportEmail.trim()) {
+        setEmailSentNote(
+          result.emailDelivery?.reason ||
+            "Report link created. Transactional email is not configured on this server."
+        );
+      }
     } catch (err) {
       setReportError(
         err instanceof Error ? err.message : "Could not generate report."
@@ -108,6 +133,8 @@ export default function StrategyWorkbench({
           requestType,
           email,
           company: isCommitted ? contactCompany || null : null,
+          role: isCommitted ? contactRole || null : null,
+          monthlySpendBand: isCommitted ? contactSpendBand || null : null,
           estimatedMonthlySpend: optimization.baselineMonthlyCost,
           estimatedMonthlySavings: optimization.totalMonthlySavings,
           providers,
@@ -122,6 +149,8 @@ export default function StrategyWorkbench({
       if (isCommitted) {
         setContactEmail("");
         setContactCompany("");
+        setContactRole("");
+        setContactSpendBand("");
         setContactNotes("");
       } else {
         setAlertEmail("");
@@ -274,10 +303,10 @@ export default function StrategyWorkbench({
         </div>
       </div>
 
-      {/* Per-workload interactive controls */}
+      {/* Per-workload interactive controls & Top 3 model comparison */}
       <div className="space-y-4">
         <h3 className="text-base font-semibold text-[#14171a]">
-          Workload-Level Strategy Controls & Assumptions
+          Workload-Level Strategy Controls & Top 3 Model Options
         </h3>
 
         {optimization.workloads.map((res) => {
@@ -343,6 +372,67 @@ export default function StrategyWorkbench({
                 </div>
               </div>
 
+              {/* Top 3 Model Options Comparison */}
+              {res.topModelOptions.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[#464e56]">
+                    Top 3 Model Options (Price, Quality Tier & Trade-off)
+                  </p>
+                  <div className="grid gap-3 md:grid-cols-3">
+                    {res.topModelOptions.map((opt) => (
+                      <div
+                        key={`${opt.provider}-${opt.model}`}
+                        className={`rounded-md border p-3 text-xs space-y-1.5 ${
+                          opt.isRecommended
+                            ? "border-[#0f5c6e] bg-[#e7f3f5]/60"
+                            : "border-[#e4e1d8] bg-[#faf9f6]"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-[#14171a]">
+                            {opt.provider} · {opt.displayName}
+                          </span>
+                          <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-medium uppercase text-[#464e56] border border-[#e4e1d8]">
+                            {opt.tier}
+                          </span>
+                        </div>
+                        <div className="flex items-baseline justify-between tabular-nums">
+                          <span className="text-sm font-semibold text-[#14171a]">
+                            {formatUsd(opt.monthlyCost)}/mo
+                          </span>
+                          {opt.monthlySavingsVsBaseline > 0 ? (
+                            <span className="font-medium text-[#145a3a]">
+                              -{formatUsd(opt.monthlySavingsVsBaseline)} (
+                              {opt.savingsPercentage.toFixed(0)}%)
+                            </span>
+                          ) : (
+                            <span className="text-[#656e78]">Current</span>
+                          )}
+                        </div>
+                        <p className="text-[11px] leading-relaxed text-[#464e56]">
+                          {opt.tradeOff}
+                        </p>
+                        {!opt.isCurrent && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateWorkload(sourceWorkload.id, {
+                                downgradeApproved: true,
+                                approvedDowngradeProvider: opt.provider,
+                                approvedDowngradeModel: opt.model,
+                              })
+                            }
+                            className="mt-1 text-[11px] font-semibold text-[#0f5c6e] hover:underline"
+                          >
+                            Apply {opt.model} as downgrade target
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="grid gap-4 md:grid-cols-2">
                 {/* Strategy 1: Model downgrade */}
                 <div className="rounded-md border border-[#e4e1d8] bg-[#faf9f6] p-4 space-y-2.5">
@@ -364,6 +454,7 @@ export default function StrategyWorkbench({
                       <p className="text-xs text-[#14171a]">
                         <strong>{modelDowngrade.originalModel}</strong> →{" "}
                         <strong className="font-mono">
+                          {modelDowngrade.recommendedProvider} /{" "}
                           {modelDowngrade.recommendedModel}
                         </strong>{" "}
                         ({modelDowngrade.savingsPercentage.toFixed(1)}% lower)
@@ -599,8 +690,7 @@ export default function StrategyWorkbench({
                     </>
                   ) : (
                     <p className="text-xs text-[#656e78]">
-                      {smartRouting.assumptions[0] ??
-                        smartRouting.tradeOffs[0]}
+                      {smartRouting.assumptions[0] ?? smartRouting.tradeOffs[0]}
                     </p>
                   )}
                 </div>
@@ -634,45 +724,43 @@ export default function StrategyWorkbench({
       {/* Conversion & Honest Outcome Section */}
       {optimization.conversionState === "high_savings" && (
         <div className="rounded-lg border border-[#0f5c6e]/30 bg-[#e7f3f5] p-6 space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="max-w-2xl space-y-1.5">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#0f5c6e]">
-                High-Value Savings Opportunity
-              </p>
-              <h3 className="text-xl font-semibold text-[#14171a]">
-                Save {formatUsd(optimization.totalMonthlySavings)}/month (
-                {formatUsd(optimization.totalAnnualSavings)}/year) with
-                Meterline Committed-Use
-              </h3>
-              <p className="text-sm text-[#464e56]">
-                Your workloads qualify for meaningful savings, including{" "}
-                <strong className="tabular-nums">
-                  {formatUsd(
-                    optimization.strategyBreakdown.find(
-                      (s) => s.id === "committed_use"
-                    )?.monthlySavings ?? 0
-                  )}
-                  /mo
-                </strong>{" "}
-                from the flat 20% Meterline committed-use reduction applied to
-                post-optimization spend. Request a technical walkthrough — no
-                billing or purchase occurs here.
-              </p>
-            </div>
+          <div className="max-w-2xl space-y-1.5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#0f5c6e]">
+              High-Value Savings Opportunity
+            </p>
+            <h3 className="text-xl font-semibold text-[#14171a]">
+              Save {formatUsd(optimization.totalMonthlySavings)}/month (
+              {formatUsd(optimization.totalAnnualSavings)}/year) with Meterline
+              Committed-Use
+            </h3>
+            <p className="text-sm text-[#464e56]">
+              Your workloads qualify for meaningful savings, including{" "}
+              <strong className="tabular-nums">
+                {formatUsd(
+                  optimization.strategyBreakdown.find(
+                    (s) => s.id === "committed_use"
+                  )?.monthlySavings ?? 0
+                )}
+                /mo
+              </strong>{" "}
+              from the flat 20% Meterline committed-use reduction applied to
+              post-optimization spend. Book a technical review — no billing or
+              purchase occurs here.
+            </p>
           </div>
 
           <form
             onSubmit={(e) =>
               handleNotificationSubmit(e, "committed_use_contact")
             }
-            className="grid gap-3 pt-2 sm:grid-cols-3"
+            className="grid gap-3 pt-2 sm:grid-cols-2 lg:grid-cols-4"
           >
             <input
               type="email"
               required
               value={contactEmail}
               onChange={(e) => setContactEmail(e.target.value)}
-              placeholder="Work email (e.g. alex@company.com)"
+              placeholder="Work email *"
               aria-label="Work email for committed-use inquiry"
               className="rounded-md border border-[#cfcbc0] bg-white px-3 py-2 text-sm text-[#14171a]"
             />
@@ -680,9 +768,37 @@ export default function StrategyWorkbench({
               type="text"
               value={contactCompany}
               onChange={(e) => setContactCompany(e.target.value)}
-              placeholder="Company or team (optional)"
-              aria-label="Company or team name"
+              placeholder="Company (optional)"
+              aria-label="Company name"
               className="rounded-md border border-[#cfcbc0] bg-white px-3 py-2 text-sm text-[#14171a]"
+            />
+            <input
+              type="text"
+              value={contactRole}
+              onChange={(e) => setContactRole(e.target.value)}
+              placeholder="Role (e.g. CTO, Staff Eng)"
+              aria-label="Your role"
+              className="rounded-md border border-[#cfcbc0] bg-white px-3 py-2 text-sm text-[#14171a]"
+            />
+            <select
+              value={contactSpendBand}
+              onChange={(e) => setContactSpendBand(e.target.value)}
+              aria-label="Monthly LLM spend band"
+              className="rounded-md border border-[#cfcbc0] bg-white px-3 py-2 text-sm text-[#14171a]"
+            >
+              <option value="">Monthly LLM spend band (optional)</option>
+              <option value="under_1k">Under $1,000 / mo</option>
+              <option value="1k_5k">$1,000 – $5,000 / mo</option>
+              <option value="5k_25k">$5,000 – $25,000 / mo</option>
+              <option value="25k_plus">$25,000+ / mo</option>
+            </select>
+            <input
+              type="text"
+              value={contactNotes}
+              onChange={(e) => setContactNotes(e.target.value)}
+              placeholder="Optional notes (latency constraints, compliance)"
+              aria-label="Optional notes"
+              className="rounded-md border border-[#cfcbc0] bg-white px-3 py-2 text-sm text-[#14171a] sm:col-span-2 lg:col-span-3"
             />
             <button
               type="submit"
@@ -693,14 +809,6 @@ export default function StrategyWorkbench({
                 ? "Submitting..."
                 : "Request committed-use review"}
             </button>
-            <input
-              type="text"
-              value={contactNotes}
-              onChange={(e) => setContactNotes(e.target.value)}
-              placeholder="Optional notes (latency constraints, compliance, target launch date)"
-              aria-label="Optional notes"
-              className="rounded-md border border-[#cfcbc0] bg-white px-3 py-2 text-sm text-[#14171a] sm:col-span-3"
-            />
           </form>
 
           {contactStatus.message && (
@@ -735,9 +843,8 @@ export default function StrategyWorkbench({
               <strong className="tabular-nums">
                 {formatUsd(optimization.totalMonthlySavings)}/mo
               </strong>
-              . Meterline does not manufacture artificial discounts — your spend
-              is already near the cost floor for your selected models and
-              latency requirements.
+              . Meterline does not invent savings — your spend is already near
+              the cost floor for your models and latency requirements.
             </p>
           </div>
 
@@ -750,7 +857,7 @@ export default function StrategyWorkbench({
               required
               value={alertEmail}
               onChange={(e) => setAlertEmail(e.target.value)}
-              placeholder="Email me when provider token prices drop"
+              placeholder="Email me when prices drop for my stack"
               aria-label="Email for provider price-drop notifications"
               className="min-w-[260px] flex-1 rounded-md border border-[#cfcbc0] bg-[#faf9f6] px-3 py-2 text-sm text-[#14171a]"
             />
@@ -762,7 +869,7 @@ export default function StrategyWorkbench({
               <Bell className="h-4 w-4 text-[#0f5c6e]" />
               {alertStatus.type === "loading"
                 ? "Saving..."
-                : "Notify me on price drops"}
+                : "Tell me when prices drop"}
             </button>
           </form>
 
@@ -788,8 +895,7 @@ export default function StrategyWorkbench({
               ({formatUsd(optimization.totalAnnualSavings)}/yr)
             </h3>
             <p className="text-xs text-[#464e56]">
-              Want to track future OpenAI, Anthropic, and Google token price
-              drops for these models?
+              Want to track future provider token price drops for these models?
             </p>
           </div>
 
@@ -829,38 +935,76 @@ export default function StrategyWorkbench({
         </div>
       )}
 
-      {/* Privacy-safe Shareable Report Generator */}
-      <div className="rounded-lg border border-[#e4e1d8] bg-white p-5 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-[#0f5c6e]" />
-              <h3 className="text-sm font-semibold text-[#14171a]">
-                Generate Privacy-Safe Shareable Report
-              </h3>
-            </div>
-            <p className="text-xs text-[#464e56]">
-              Creates an unguessable public report URL backed by PostgreSQL.
-              Emails, company names, internal IDs, and API keys are stripped
-              automatically before publishing.
-            </p>
+      {/* Save & Share Privacy-Safe Public Report */}
+      <form
+        onSubmit={handleGenerateReport}
+        className="rounded-lg border border-[#e4e1d8] bg-white p-5 space-y-4"
+      >
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-[#0f5c6e]" />
+            <h3 className="text-sm font-semibold text-[#14171a]">
+              Save & Share Privacy-Safe Public Report
+            </h3>
           </div>
+          <p className="text-xs text-[#464e56]">
+            Creates a shareable public URL with an Open Graph savings preview.
+            Enter an email optionally to receive the link via Resend — emails,
+            company names, roles, and API secrets are always stripped from the
+            public URL.
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <input
             type="text"
             value={reportTitle}
             onChange={(e) => setReportTitle(e.target.value)}
             maxLength={120}
+            placeholder="Report title"
             aria-label="Report title"
-            className="min-w-[240px] flex-1 rounded-md border border-[#cfcbc0] bg-[#faf9f6] px-3 py-2 text-sm text-[#14171a]"
+            className="rounded-md border border-[#cfcbc0] bg-[#faf9f6] px-3 py-2 text-sm text-[#14171a]"
           />
+          <input
+            type="email"
+            value={reportEmail}
+            onChange={(e) => setReportEmail(e.target.value)}
+            placeholder="Email to send link (optional)"
+            aria-label="Optional email to save and send report link"
+            className="rounded-md border border-[#cfcbc0] bg-[#faf9f6] px-3 py-2 text-sm text-[#14171a]"
+          />
+          <input
+            type="text"
+            value={reportCompany}
+            onChange={(e) => setReportCompany(e.target.value)}
+            placeholder="Company name (optional, private)"
+            aria-label="Optional company name"
+            className="rounded-md border border-[#cfcbc0] bg-[#faf9f6] px-3 py-2 text-sm text-[#14171a]"
+          />
+          <input
+            type="text"
+            value={reportRole}
+            onChange={(e) => setReportRole(e.target.value)}
+            placeholder="Your role (optional, private)"
+            aria-label="Optional role"
+            className="rounded-md border border-[#cfcbc0] bg-[#faf9f6] px-3 py-2 text-sm text-[#14171a]"
+          />
+          <select
+            value={reportSpendBand}
+            onChange={(e) => setReportSpendBand(e.target.value)}
+            aria-label="Optional monthly LLM spend band"
+            className="rounded-md border border-[#cfcbc0] bg-[#faf9f6] px-3 py-2 text-sm text-[#14171a]"
+          >
+            <option value="">Monthly LLM spend band (optional)</option>
+            <option value="under_1k">Under $1,000 / mo</option>
+            <option value="1k_5k">$1,000 – $5,000 / mo</option>
+            <option value="5k_25k">$5,000 – $25,000 / mo</option>
+            <option value="25k_plus">$25,000+ / mo</option>
+          </select>
           <button
-            type="button"
-            onClick={handleGenerateReport}
+            type="submit"
             disabled={reportLoading}
-            className="inline-flex items-center gap-2 rounded-md bg-[#14171a] px-4 py-2 text-sm font-medium text-white hover:bg-[#2a3036] disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 rounded-md bg-[#14171a] px-4 py-2 text-sm font-medium text-white hover:bg-[#2a3036] disabled:opacity-60"
           >
             <Share2 className="h-4 w-4" />
             {reportLoading ? "Publishing..." : "Create shareable report"}
@@ -870,6 +1014,13 @@ export default function StrategyWorkbench({
         {reportError && (
           <p role="alert" className="text-xs text-red-700">
             {reportError}
+          </p>
+        )}
+
+        {emailSentNote && (
+          <p className="flex items-center gap-1.5 text-xs text-[#464e56]">
+            <Mail className="h-3.5 w-3.5 text-[#0f5c6e]" />
+            {emailSentNote}
           </p>
         )}
 
@@ -903,7 +1054,7 @@ export default function StrategyWorkbench({
             </div>
           </div>
         )}
-      </div>
+      </form>
     </section>
   );
 }

@@ -84,9 +84,11 @@ export async function ensureDatabaseSchema(): Promise<void> {
     await sql`
       CREATE TABLE IF NOT EXISTS notification_requests (
         id UUID PRIMARY KEY,
-        request_type TEXT NOT NULL CHECK (request_type IN ('committed_use_contact', 'price_drop_alert')),
+        request_type TEXT NOT NULL,
         email TEXT NOT NULL,
         company TEXT,
+        role TEXT,
+        monthly_spend_band TEXT,
         estimated_monthly_spend NUMERIC(14, 2),
         estimated_monthly_savings NUMERIC(14, 2),
         providers JSONB NOT NULL DEFAULT '[]'::jsonb,
@@ -94,6 +96,9 @@ export async function ensureDatabaseSchema(): Promise<void> {
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
     `;
+
+    await sql`ALTER TABLE notification_requests ADD COLUMN IF NOT EXISTS role TEXT`;
+    await sql`ALTER TABLE notification_requests ADD COLUMN IF NOT EXISTS monthly_spend_band TEXT`;
 
     await sql`
       CREATE TABLE IF NOT EXISTS analytics_events (

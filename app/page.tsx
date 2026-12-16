@@ -46,20 +46,24 @@ const STRATEGIES = [
 
 const FAQS = [
   {
+    q: "Is my data stored?",
+    a: "Draft workloads stay in your browser by default. If you publish a shareable report, Meterline saves a sanitized snapshot in PostgreSQL and strips emails, company names, roles, and API secrets from the public URL.",
+  },
+  {
+    q: "How accurate is this?",
+    a: "Baseline token rates are verified against official provider pricing pages (dated December 16, 2026) and computed deterministically in TypeScript. Cache hit rates and routing splits are explicit assumptions you can adjust or override.",
+  },
+  {
     q: "Do I need an account before seeing my cost analysis?",
-    a: "No. You can analyze single or multi-workload LLM spend immediately without signing in. Browser storage preserves your draft locally, and PostgreSQL persistence supports shareable reports.",
+    a: "No. You can describe workloads in plain English or enter them manually across six providers and inspect full optimization results immediately without signing in.",
   },
   {
     q: "Does Gemini calculate my financial numbers?",
-    a: "No. Gemini is used exclusively to extract structured workload metadata from plain-English descriptions. All cost breakdowns, strategy sequencing, and savings totals are computed deterministically in TypeScript.",
+    a: "No. Gemini is used only to extract structured workload fields from plain-English text. Every cost breakdown, downgrade comparison, and savings figure runs in deterministic TypeScript.",
   },
   {
     q: "How do you avoid double-counting overlapping discounts?",
-    a: "Strategies run sequentially (Baseline → Downgrade → Prompt Caching → Batch → Smart Routing → Committed-Use). When a provider like OpenAI forbids stacking Batch API and Prompt Caching, Meterline compares the two tracks and never stacks both on the same tokens.",
-  },
-  {
-    q: "What data is exposed on a public shareable report?",
-    a: "Public reports use unguessable 144-bit share IDs and automatically strip email addresses, API key patterns, phone numbers, company names, and internal record IDs before saving.",
+    a: "Levers run in strict sequential order (Downgrade → Caching → Batch → Smart Routing → 20% Committed-Use). When a provider like OpenAI or Groq prohibits stacking Batch API and prompt caching, Meterline refuses to stack both.",
   },
 ];
 
@@ -81,10 +85,9 @@ export default function LandingPage() {
               Understand your AI spending. Optimize every token.
             </h1>
             <p className="max-w-xl text-base leading-relaxed text-[#464e56]">
-              Meterline calculates deterministic baseline LLM expenditure across
-              OpenAI, Anthropic, and Google models — then evaluates model
-              downgrades, prompt caching, batch execution, smart routing, and
-              committed-use pricing with transparent assumptions.
+              Deterministic LLM cost breakdowns across six providers—model
+              downgrades, prompt caching, batching, routing, and committed-use
+              pricing—with transparent assumptions.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link
@@ -301,7 +304,19 @@ export default function LandingPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#f3f1ec] tabular-nums">
-                {MODEL_PRICING.slice(0, 8).map((item) => (
+                {MODEL_PRICING.filter((m) =>
+                  [
+                    "gpt-4.1",
+                    "gpt-4.1-mini",
+                    "claude-sonnet-5-5",
+                    "claude-haiku-5-5",
+                    "gemini-2.5-pro",
+                    "gemini-2.5-flash-lite",
+                    "mistral-large-4",
+                    "deepseek-v4-pro",
+                    "llama-3.3-70b-versatile",
+                  ].includes(m.model)
+                ).map((item) => (
                   <tr key={`${item.provider}-${item.model}`}>
                     <td className="p-3 font-medium text-[#14171a]">
                       {item.provider}
@@ -426,6 +441,27 @@ export default function LandingPage() {
           </div>
 
           <div className="space-y-4">
+            <div className="rounded-lg border border-[#e4e1d8] bg-white p-5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#656e78]">
+                  Illustrative Operator Feedback
+                </p>
+                <span className="rounded bg-[#fef9e7] px-2 py-0.5 text-[11px] font-medium text-[#854d0e] border border-[#f3dc96]">
+                  Mocked example (labeled)
+                </span>
+              </div>
+              <p className="text-sm italic text-[#14171a]">
+                &ldquo;Seeing why prompt caching beat batching on our OpenAI
+                support prompts—and why we shouldn&apos;t double-count both—gave
+                our VP of Engineering enough confidence to approve routing in
+                one sprint.&rdquo;
+              </p>
+              <p className="text-xs text-[#656e78]">
+                — Mocked quote placeholder (Staff Platform Engineer, Series A
+                B2B SaaS)
+              </p>
+            </div>
+
             <h2 className="text-xl font-semibold text-[#14171a]">
               Frequently Asked Questions
             </h2>

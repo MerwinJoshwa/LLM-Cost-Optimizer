@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
@@ -7,6 +8,47 @@ import { isDatabaseConfigured } from "../../../src/lib/database/client";
 import { formatExactNumber, formatUsd } from "../../../src/lib/format";
 import { StrategyWaterfallChart } from "../../../src/components/charts/cost-charts";
 import PrintReportButton from "../../../src/components/reports/print-report-button";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ shareId: string }>;
+}): Promise<Metadata> {
+  const { shareId } = await params;
+
+  if (isDatabaseConfigured()) {
+    const record = await getPublicReportByShareId(shareId).catch(() => null);
+    if (record) {
+      const opt = record.payload.optimization;
+      const title = `${record.payload.title} — Saves $${opt.totalMonthlySavings.toFixed(2)}/mo`;
+      const description = `Deterministic LLM FinOps report: $${opt.baselineMonthlyCost.toFixed(2)}/mo baseline reduced to $${opt.optimizedMonthlyCost.toFixed(2)}/mo (${opt.totalSavingsPercentage.toFixed(1)}% savings).`;
+      return {
+        title,
+        description,
+        openGraph: {
+          title,
+          description,
+          type: "article",
+        },
+        twitter: {
+          card: "summary_large_image",
+          title,
+          description,
+        },
+      };
+    }
+  }
+
+  return {
+    title: "Meterline Optimization Report",
+    description: "Deterministic, PII-safe LLM cost optimization report.",
+    twitter: {
+      card: "summary_large_image",
+      title: "Meterline Optimization Report",
+      description: "Deterministic, PII-safe LLM cost optimization report.",
+    },
+  };
+}
 
 async function ReportContent({
   params,

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { PROVIDER_ENUM } from "../../../src/lib/workload-validation";
 import {
   createNotificationRequestRecord,
   trackAnalyticsEventRecord,
@@ -8,12 +9,21 @@ import { isDatabaseConfigured } from "../../../src/lib/database/client";
 import { checkRateLimit, getClientIp } from "../../../src/lib/security/rate-limit";
 
 const notificationSchema = z.object({
-  requestType: z.enum(["committed_use_contact", "price_drop_alert"]),
-  email: z.string().trim().email("Enter a valid work or personal email address."),
+  requestType: z.enum([
+    "committed_use_contact",
+    "price_drop_alert",
+    "report_saved",
+  ]),
+  email: z
+    .string()
+    .trim()
+    .email("Enter a valid work or personal email address."),
   company: z.string().trim().max(120).optional().nullable(),
+  role: z.string().trim().max(120).optional().nullable(),
+  monthlySpendBand: z.string().trim().max(60).optional().nullable(),
   estimatedMonthlySpend: z.number().nonnegative().optional().nullable(),
   estimatedMonthlySavings: z.number().nonnegative().optional().nullable(),
-  providers: z.array(z.enum(["OpenAI", "Anthropic", "Google"])).max(3).default([]),
+  providers: z.array(PROVIDER_ENUM).max(6).default([]),
   notes: z.string().trim().max(1000).optional().nullable(),
 });
 

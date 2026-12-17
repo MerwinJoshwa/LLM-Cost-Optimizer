@@ -5,6 +5,7 @@ export type RateLimitResult = {
   remaining: number;
   limit: number;
   resetSeconds: number;
+  storeError?: boolean;
 };
 
 const RATE_LIMIT_SCRIPT = `
@@ -64,11 +65,23 @@ export async function checkRateLimit(options: {
       };
     } catch {
       if (failClosed) {
-        return { allowed: false, remaining: 0, limit, resetSeconds: windowSeconds };
+        return {
+          allowed: false,
+          remaining: 0,
+          limit,
+          resetSeconds: windowSeconds,
+          storeError: true,
+        };
       }
     }
   } else if (failClosed) {
-    return { allowed: false, remaining: 0, limit, resetSeconds: windowSeconds };
+    return {
+      allowed: false,
+      remaining: 0,
+      limit,
+      resetSeconds: windowSeconds,
+      storeError: true,
+    };
   }
 
   const now = Date.now();

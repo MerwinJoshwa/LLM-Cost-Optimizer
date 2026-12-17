@@ -72,6 +72,11 @@ export const multiWorkloadExtractionSchema = z
   .strict();
 ```
 
+## Execution Controls & Model Fallback
+
+- Gemini calls use `temperature: 0`, `maxOutputTokens: 1024`, `responseMimeType: "application/json"`, and `responseJsonSchema` in `src/lib/ai/extract-workload-handler.ts`.
+- Defaults to `gemini-3.5-flash-lite` (`GEMINI_MODEL`) and automatically falls back across `gemini-3.1-flash-lite` and `gemini-3.8-flash` if Google returns `404`, `503`, or `504`.
+
 ## Why We Structured It This Way & What Failed Earlier
 
 1. **Single-object schema failed multi-job prompts:** Our initial schema returned a single flat object. When given *"We run a support bot on GPT-4-class models, about 40k chats a month, and a nightly job that tags 200k tickets"*, the model dropped the second job or merged token counts. Switching to `{ workloads: [...] }` fixed multi-line extraction cleanly.

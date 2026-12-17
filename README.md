@@ -4,9 +4,9 @@
 
 Meterline is an LLM FinOps calculator and optimization platform built for technical founders, engineering leads, and platform teams spending on production LLM APIs. Visitors describe their workloads in plain English (or enter them manually across six verified providers) with no login wall, receive a deterministic cost and strategy breakdown with explicit assumptions, and publish a PII-stripped public report URL backed by PostgreSQL, transactional email delivery, and a dynamic Open Graph savings card.
 
-- **Live Deployed URL:** _Add deployed Vercel URL here after deployment_
+- **Live Deployed URL:** https://llm-cost-optimizer-one.vercel.app/
 - **Demo Video:** _Add 2–3 minute walkthrough video link here_
-- **Screenshots:** _Add screenshots of Landing, Workload Analyzer / Top-3 Model Comparison, and Public Shareable Report + OG Card after deployment_
+- **Screenshots:** _Add screenshots of Landing, Workload Analyzer / Top-3 Model Comparison, and Public Shareable Report + OG Card_
 
 ---
 
@@ -41,7 +41,7 @@ Copy `.env.example` to `.env.local` and provide your keys:
 
 ```env
 GEMINI_API_KEY=your_gemini_api_key
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
 
 UPSTASH_REDIS_REST_URL=https://your-redis-instance.upstash.io
 UPSTASH_REDIS_REST_TOKEN=your_upstash_redis_rest_token
@@ -107,7 +107,8 @@ npm run build
 - [MODEL_TIERS.md](./MODEL_TIERS.md) — Task-type quality tiers, benchmark citations, and judgment notes
 - [PROMPTS.md](./PROMPTS.md) — Verbatim extraction prompt, Zod/JSON schema, and iteration lessons
 - [TESTS.md](./TESTS.md) — Vitest test inventory (23 tests across 4 files) and verification results
-- [BUILD_LOG.md](./BUILD_LOG.md) — Chronological engineering log
+- [DEVLOG.md](./DEVLOG.md) — Chronological technical developer log
+- [BUILD_LOG.md](./BUILD_LOG.md) — Daily assignment build log
 - [RETRO.md](./RETRO.md) — Engineering retrospective Q&A and self-ratings
 - [GTM.md](./GTM.md) — Target buyer, trigger moment, zero-budget launch plan, and unique distribution wedge
 - [UNIT_ECONOMICS.md](./UNIT_ECONOMICS.md) — LTV, CAC, funnel conversion math, and $1M ARR model

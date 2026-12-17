@@ -19,10 +19,10 @@ export default function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#e4e1d8] bg-[#faf9f6]/95 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
         <Link
           href="/"
-          className="flex items-center gap-2.5 text-[#14171a] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0f5c6e] rounded"
+          className="flex shrink-0 items-center gap-2.5 text-[#14171a] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0f5c6e] rounded"
         >
           <span
             aria-hidden="true"
@@ -42,12 +42,12 @@ export default function SiteHeader() {
               <path d="M3 18h18" />
             </svg>
           </span>
-          <span className="text-base font-semibold tracking-tight">
+          <span className="whitespace-nowrap text-base font-semibold tracking-tight">
             Meterline
           </span>
         </Link>
 
-        <nav aria-label="Primary navigation" className="hidden items-center gap-6 md:flex">
+        <nav aria-label="Primary navigation" className="hidden items-center gap-5 lg:flex">
           {NAV_ITEMS.map((item) => {
             const active =
               item.href !== "/" &&
@@ -57,7 +57,7 @@ export default function SiteHeader() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`text-sm transition-colors ${
+                className={`whitespace-nowrap text-sm transition-colors ${
                   active
                     ? "font-semibold text-[#0f5c6e]"
                     : "text-[#464e56] hover:text-[#14171a]"
@@ -69,10 +69,10 @@ export default function SiteHeader() {
           })}
         </nav>
 
-        <div className="hidden items-center gap-3 md:flex">
+        <div className="hidden shrink-0 items-center gap-3 lg:flex">
           <Link
             href="/analyze"
-            className="rounded-md bg-[#0f5c6e] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#0b4755]"
+            className="whitespace-nowrap rounded-md bg-[#0f5c6e] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#0b4755]"
           >
             Analyze your AI costs
           </Link>
@@ -83,14 +83,14 @@ export default function SiteHeader() {
           onClick={() => setMobileOpen((prev) => !prev)}
           aria-expanded={mobileOpen}
           aria-label={mobileOpen ? "Close menu" : "Open menu"}
-          className="inline-flex items-center justify-center rounded-md border border-[#cfcbc0] bg-white p-2 text-[#14171a] md:hidden"
+          className="inline-flex items-center justify-center rounded-md border border-[#cfcbc0] bg-white p-2 text-[#14171a] lg:hidden"
         >
           {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </div>
 
       {mobileOpen && (
-        <div className="border-t border-[#e4e1d8] bg-white px-4 py-4 md:hidden">
+        <div className="border-t border-[#e4e1d8] bg-white px-4 py-4 lg:hidden">
           <nav aria-label="Mobile navigation" className="flex flex-col gap-3">
             {NAV_ITEMS.map((item) => (
               <Link

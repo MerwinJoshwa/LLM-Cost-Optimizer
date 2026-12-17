@@ -25,7 +25,7 @@ Assume **1,000 completed reports/month** at steady organic scale:
 - **25%** of calls close into committed-use contracts = `7.5` (~7–8) new paying customers/month
 - **Overall report-to-customer conversion:** `0.75%` (`7.5 / 1,000`)
 
-Even at a `0.5%` overall conversion rate (`5 customers/month`) and `$0.0006` Gemini extraction cost (`$0.60` total AI cost for 1,000 analyses, capped at `$5/day` in Redis) plus `$40/month` Vercel/Neon/Resend infra, incremental tool profit exceeds `$5,000/month` in new MRR gross profit from Month 1 of closing deals.
+Even at a `0.5%` overall conversion rate (`5 customers/month`) and conservative `$0.0006` Gemini Flash-Lite extraction cost (`$0.60` total AI cost for 1,000 analyses, capped at `$5/day` in Redis) plus `$40/month` Vercel/Neon/Resend infra, incremental tool profit exceeds `$5,000/month` in new MRR gross profit from Month 1 of closing deals.
 
 ## 4. What Must Be True to Drive $1M ARR in 18 Months
 
